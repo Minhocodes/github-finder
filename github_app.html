@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GitHub Finder</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── NAVBAR ── */
+    .navbar {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 0 2rem;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .navbar-brand { font-size: 1.2rem; font-weight: 700; color: #818cf8; }
+    .navbar-hint  { font-size: 0.8rem; color: #64748b; }
+
+    /* ── HERO ── */
+    .hero {
+      text-align: center;
+      padding: 3rem 1rem 2rem;
+    }
+    .hero h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 800; }
+    .hero h1 span { color: #818cf8; }
+    .hero p  { color: #94a3b8; margin-top: 0.5rem; }
+
+    /* ── SEARCH ── */
+    .search-wrapper {
+      display: flex;
+      gap: 0.5rem;
+      max-width: 480px;
+      margin: 1.5rem auto 0;
+    }
+    .search-wrapper input {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-wrapper input:focus { border-color: #818cf8; }
+    .search-wrapper button {
+      padding: 0.75rem 1.4rem;
+      border-radius: 10px;
+      border: none;
+      background: #818cf8;
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .search-wrapper button:hover  { background: #6366f1; }
+    .search-wrapper button:active { transform: scale(0.97); }
+    .search-wrapper button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── ERROR / LOADING ── */
+    .error   { color: #f87171; text-align: center; margin-top: 1.5rem; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #334155;
+      border-top-color: #818cf8;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 2rem auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── PROFILE CARD ── */
+    .card {
+      max-width: 700px;
+      margin: 2rem auto;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; } }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 1.5rem;
+      border-bottom: 1px solid #334155;
+    }
+    .card-header img {
+      width: 90px; height: 90px;
+      border-radius: 50%;
+      border: 3px solid #818cf8;
+    }
+    .card-header .info h2 { font-size: 1.4rem; }
+    .card-header .info .login { color: #818cf8; font-size: 0.9rem; margin-top: 2px; }
+    .card-header .info .bio  { color: #94a3b8; font-size: 0.9rem; margin-top: 6px; max-width: 420px; }
+
+    /* ── STATS GRID ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 1px;
+      background: #334155;
+    }
+    .stat-box {
+      background: #1e293b;
+      text-align: center;
+      padding: 1rem 0.5rem;
+    }
+    .stat-box .num   { font-size: 1.5rem; font-weight: 700; color: #818cf8; }
+    .stat-box .label { font-size: 0.75rem; color: #64748b; margin-top: 2px; text-transform: uppercase; }
+
+    /* ── REPOS ── */
+    .repos-section { padding: 1.2rem 1.5rem; }
+    .repos-section h3 { font-size: 1rem; color: #94a3b8; margin-bottom: 0.8rem; }
+    .repos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 0.75rem;
+    }
+    .repo-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      transition: border-color 0.2s, transform 0.15s;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .repo-card:hover { border-color: #818cf8; transform: translateY(-2px); }
+    .repo-card .repo-name { font-weight: 600; font-size: 0.9rem; color: #e2e8f0; }
+    .repo-card .repo-desc { color: #64748b; font-size: 0.8rem; margin-top: 4px;
+                            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .repo-card .repo-meta { display: flex; gap: 0.8rem; margin-top: 8px; }
+    .repo-meta span { font-size: 0.75rem; color: #94a3b8; }
+    .repo-meta .lang-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      display: inline-block; margin-right: 3px; vertical-align: middle;
+    }
+
+    /* ── HISTORY ── */
+    .history {
+      max-width: 700px;
+      margin: 0 auto 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      padding: 0 1rem;
+    }
+    .history-chip {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 20px;
+      padding: 3px 12px;
+      font-size: 0.8rem;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .history-chip:hover { border-color: #818cf8; color: #e2e8f0; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 500px) {
+      .card-header { flex-direction: column; text-align: center; }
+      .card-header img { width: 70px; height: 70px; }
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: #334155;
+      font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState, useEffect, useCallback } = React;
+
+  // ── malý util – barvy jazyků (jako na GitHubu) ──
+  const LANG_COLORS = {
+    JavaScript: "#f7df1e", TypeScript: "#3178c6", Python: "#3776ab",
+    HTML: "#e34c26", CSS: "#563d7c", Java: "#b07219", "C#": "#178600",
+    Go: "#00add8", Rust: "#dea584", Ruby: "#701516", PHP: "#4f5d95",
+  };
+
+  // ── komponenta: jedno repo ──
+  function RepoCard({ repo }) {
+    const color = LANG_COLORS[repo.language] || "#64748b";
+    return (
+      <a className="repo-card" href={repo.html_url} target="_blank" rel="noreferrer">
+        <div className="repo-name">{repo.name}</div>
+        <div className="repo-desc">{repo.description || "Bez popisu"}</div>
+        <div className="repo-meta">
+          {repo.language && (
+            <span>
+              <span className="lang-dot" style={{ background: color }} />
+              {repo.language}
+            </span>
+          )}
+          <span>⭐ {repo.stargazers_count}</span>
+          <span>🍴 {repo.forks_count}</span>
+        </div>
+      </a>
+    );
+  }
+
+  // ── komponenta: stat box ──
+  function StatBox({ num, label }) {
+    return (
+      <div className="stat-box">
+        <div className="num">{num.toLocaleString()}</div>
+        <div className="label">{label}</div>
+      </div>
+    );
+  }
+
+  // ── komponenta: profil karta ──
+  function ProfileCard({ user, repos }) {
+    return (
+      <div className="card">
+        <div className="card-header">
+          <img src={user.avatar_url} alt={user.login} />
+          <div className="info">
+            <h2>{user.name || user.login}</h2>
+            <div className="login">@{user.login}</div>
+            {user.bio && <div className="bio">{user.bio}</div>}
+          </div>
+        </div>
+
+        <div className="stats-grid">
+          <StatBox num={user.public_repos}  label="Repozitare" />
+          <StatBox num={user.followers}     label="Followers" />
+          <StatBox num={user.following}     label="Following" />
+          <StatBox num={repos.reduce((s, r) => s + r.stargazers_count, 0)} label="Celkem hvezd" />
+        </div>
+
+        <div className="repos-section">
+          <h3>Nejpopularnejsi repozitare ({repos.length})</h3>
+          <div className="repos-grid">
+            {repos.map(r => <RepoCard key={r.id} repo={r} />)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── hlavni komponenta ──
+  function App() {
+    const [query,   setQuery]   = useState("");
+    const [user,    setUser]    = useState(null);
+    const [repos,   setRepos]   = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [error,   setError]   = useState(null);
+    const [history, setHistory] = useState(["torvalds", "gaearon", "sindresorhus"]);
+
+    // async fetch – GitHub API
+    const search = useCallback(async (username) => {
+      const name = (username || query).trim();
+      if (!name) return;
+
+      setLoading(true);
+      setError(null);
+      setUser(null);
+      setRepos([]);
+
+      try {
+        // paralelní fetch – user + repos najednou
+        const [userRes, reposRes] = await Promise.all([
+          fetch(`https://api.github.com/users/${name}`),
+          fetch(`https://api.github.com/users/${name}/repos?per_page=100&sort=stars`),
+        ]);
+
+        if (!userRes.ok) throw new Error(userRes.status === 404
+          ? `Uzivatel "${name}" nenalezen.`
+          : "Chyba API. Zkus to znovu.");
+
+        const [userData, reposData] = await Promise.all([
+          userRes.json(),
+          reposRes.json(),
+        ]);
+
+        setUser(userData);
+        setRepos(reposData.slice(0, 6));   // top 6 by stars
+        setHistory(prev => [name, ...prev.filter(h => h !== name)].slice(0, 6));
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }, [query]);
+
+    // Enter key handler
+    useEffect(() => {
+      const handler = (e) => { if (e.key === "Enter") search(); };
+      window.addEventListener("keydown", handler);
+      return () => window.removeEventListener("keydown", handler);
+    }, [search]);
+
+    return (
+      <>
+        <nav className="navbar">
+          <span className="navbar-brand">⚡ GitHub Finder</span>
+          <span className="navbar-hint">React · Hooks · Fetch API · Responsive</span>
+        </nav>
+
+        <div className="hero">
+          <h1>Najdi <span>GitHub</span> profil</h1>
+          <p>Zadej username a uvidis profil, repos a statistiky</p>
+
+          <div className="search-wrapper">
+            <input
+              type="text"
+              placeholder="např. torvalds, gaearon..."
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              autoFocus
+            />
+            <button onClick={() => search()} disabled={loading}>
+              {loading ? "..." : "Hledat"}
+            </button>
+          </div>
+        </div>
+
+        {history.length > 0 && (
+          <div className="history">
+            {history.map(h => (
+              <span key={h} className="history-chip"
+                onClick={() => { setQuery(h); search(h); }}>
+                {h}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {loading && <div className="spinner" />}
+        {error   && <p className="error">{error}</p>}
+        {user    && <ProfileCard user={user} repos={repos} />}
+
+        <footer>
+          Built with React 18 · GitHub REST API · Zero dependencies
+        </footer>
+      </>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
